@@ -137,6 +137,13 @@ Code, Cursor, Cline, and other MCP clients):
 }
 ```
 
+`web_search` and `fetch_content` are always listed. The two xAI tools
+(`xai_web_search`, `xai_fetch_content`) are registered only when an xAI key is
+available — via `xaiApiKey` in the config file or `XAI_API_KEY` in the server's
+environment (e.g. the `env` block above). Without an xAI key they do not appear
+in `tools/list` and direct calls return an unknown-tool error. Add the key and
+reconnect/reload the server to enable them.
+
 - Put `XAI_API_KEY` in `env` as well if you use the xAI tools, or omit both keys
   and put them in the webmux config file described above (`$VAR` references are
   supported there too).

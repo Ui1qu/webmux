@@ -232,9 +232,9 @@ test("CLI reports usage errors and config details", async () => {
   });
 });
 
-async function startMcpClient(configPath) {
+async function startMcpClient(configPath, extraEnv = {}) {
   const child = spawn(process.execPath, [cliPath, "mcp"], {
-    env: childEnv(configPath),
+    env: { ...childEnv(configPath), ...extraEnv },
     stdio: ["pipe", "pipe", "pipe"],
   });
   let stdoutBuffer = "";
@@ -303,6 +303,75 @@ async function startMcpClient(configPath) {
 
   return { request, notify, close };
 }
+
+test("MCP lists xAI tools only when an xAI key is configured", async () => {
+  await withMockServer(async ({ mock, configPath }) => {
+    // DeepSeek key only: no xaiApiKey in config and no XAI_API_KEY in the env.
+    await writeFile(configPath, JSON.stringify({
+      deepseekApiKey: "ds-test-key",
+      deepseekBaseUrl: mock.baseUrl,
+    }) + "\n", "utf8");
+
+    const client = await startMcpClient(configPath);
+    try {
+      const init = await client.request("initialize", {
+        protocolVersion: "2024-11-05",
+        capabilities: {},
+        clientInfo: { name: "webmux-test", version: "1.0.0" },
+      });
+      assert.doesNotMatch(init.result.instructions ?? "", /xai_web_search/);
+      client.notify("notifications/initialized");
+
+      const list = await client.request("tools/list", {});
+      assert.deepEqual(list.result.tools.map((tool) => tool.name), ["web_search", "fetch_content"]);
+
+      const search = await client.request("tools/call", {
+        name: "web_search",
+        arguments: { query: "still works" },
+      });
+      assert.equal(search.result.isError, undefined);
+      assert.match(search.result.content[0].text, /Result for still works/);
+
+      const hidden = await client.request("tools/call", {
+        name: "xai_web_search",
+        arguments: { query: "q" },
+      });
+      assert.ok(hidden.error);
+      assert.equal(hidden.error.code, -32602);
+      assert.match(hidden.error.message, /Unknown tool: xai_web_search/);
+
+      const hiddenFetch = await client.request("tools/call", {
+        name: "xai_fetch_content",
+        arguments: { url: "https://93.184.216.34/page" },
+      });
+      assert.ok(hiddenFetch.error);
+      assert.equal(hiddenFetch.error.code, -32602);
+    } finally {
+      assert.equal(await client.close(), 0);
+    }
+
+    // XAI_API_KEY in the MCP env enables both tools without touching the config file.
+    const envClient = await startMcpClient(configPath, { XAI_API_KEY: "xai-env-key" });
+    try {
+      const init = await envClient.request("initialize", {
+        protocolVersion: "2024-11-05",
+        capabilities: {},
+        clientInfo: { name: "webmux-test", version: "1.0.0" },
+      });
+      assert.match(init.result.instructions ?? "", /xai_web_search/);
+      envClient.notify("notifications/initialized");
+      const list = await envClient.request("tools/list", {});
+      assert.deepEqual(list.result.tools.map((tool) => tool.name), [
+        "web_search",
+        "fetch_content",
+        "xai_web_search",
+        "xai_fetch_content",
+      ]);
+    } finally {
+      assert.equal(await envClient.close(), 0);
+    }
+  });
+});
 
 test("MCP stdio server lists and calls the DeepSeek and xAI tools", async () => {
   await withMockServer(async ({ mock, configPath }) => {

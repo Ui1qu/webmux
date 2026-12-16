@@ -8,6 +8,7 @@ import {
   McpError,
 } from "@modelcontextprotocol/sdk/types.js";
 import { MAX_MAX_INLINE_CONTENT_CHARS } from "./config.js";
+import { isXaiAvailable } from "./xai.js";
 import {
   runFetchContent,
   runWebSearch,
@@ -318,21 +319,41 @@ function invalidArguments(tool: string, problems: readonly string[]): CallToolRe
   return errorResult(`Invalid arguments for ${tool}:\n- ${problems.join("\n- ")}`);
 }
 
-const SERVER_INSTRUCTIONS = [
+const DEEPSEEK_INSTRUCTIONS = [
   "Web search and page fetching for AI agents.",
   "DeepSeek tools: web_search returns titles, snippets, and URLs (includeContent adds page content); fetch_content returns page Markdown with offset/maxChars paging.",
+].join(" ");
+const XAI_INSTRUCTIONS = [
   "xAI tools: xai_web_search returns Grok's cited answer with sources; xai_fetch_content returns Grok's Markdown extraction of a page.",
   "Prefer the DeepSeek tools for raw results and page content; use the xAI tools for a generated, cited answer or Grok-based page reading.",
 ].join(" ");
+const XAI_TOOL_NAMES: ReadonlySet<string> = new Set(["xai_web_search", "xai_fetch_content"]);
+
+function buildServerInstructions(xaiAvailable: boolean): string {
+  return xaiAvailable ? `${DEEPSEEK_INSTRUCTIONS} ${XAI_INSTRUCTIONS}` : DEEPSEEK_INSTRUCTIONS;
+}
+
+/** xAI tools are only listed when an xAI key is configured (xaiApiKey or XAI_API_KEY). */
+function availableTools() {
+  return isXaiAvailable() ? [...MCP_TOOLS] : MCP_TOOLS.filter(tool => !XAI_TOOL_NAMES.has(tool.name));
+}
 
 export function createMcpServer(info: { name: string; version: string }): Server {
-  const server = new Server(info, { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS });
+  const xaiAvailableAtStartup = isXaiAvailable();
+  const server = new Server(info, {
+    capabilities: { tools: {} },
+    instructions: buildServerInstructions(xaiAvailableAtStartup),
+  });
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [...MCP_TOOLS] }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: availableTools() }));
 
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name } = request.params;
     const args = request.params.arguments ?? {};
+    // xAI tools are registered only when an xAI key is available.
+    if (XAI_TOOL_NAMES.has(name) && !isXaiAvailable()) {
+      throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${name}`);
+    }
     if (name === "web_search" || name === "xai_web_search") {
       const validation = validateWebSearchArgs(args, name === "web_search");
       if (!validation.ok) return invalidArguments(name, validation.problems);

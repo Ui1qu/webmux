@@ -1,6 +1,6 @@
 {
   "name": "webmux",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local MCP server and CLI for web search and fetch, powered by DeepSeek Web Tools and xAI (Grok). Multi-platform fallback planned.",
   "type": "module",
   "bin": {

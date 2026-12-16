@@ -170,9 +170,9 @@ function describeError(body: string): string {
   return body;
 }
 
-export function isDeepSeekAvailable(config: WebmuxConfig = loadConfig()): boolean {
+export function isDeepSeekAvailable(config?: WebmuxConfig): boolean {
   try {
-    return resolveDeepSeekApiKey(config) !== null;
+    return resolveDeepSeekApiKey(config ?? loadConfig()) !== null;
   } catch {
     return false;
   }

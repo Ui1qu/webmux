@@ -69,9 +69,9 @@ function defaultModelForTools(tools: readonly XaiSearchTool[]): string {
   return tools.includes("x_search") ? "grok-4.6" : "grok-4.5";
 }
 
-export function isXaiAvailable(config: WebmuxConfig = loadConfig()): boolean {
+export function isXaiAvailable(config?: WebmuxConfig): boolean {
   try {
-    return resolveXaiApiKey(config) !== null;
+    return resolveXaiApiKey(config ?? loadConfig()) !== null;
   } catch {
     return false;
   }
