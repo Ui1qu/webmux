@@ -1,0 +1,51 @@
+{
+  "name": "webmux",
+  "version": "0.1.0",
+  "description": "Local MCP server and CLI for web search and fetch, powered by DeepSeek Web Tools and xAI (Grok). Multi-platform fallback planned.",
+  "type": "module",
+  "bin": {
+    "webmux": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test \"test/*.test.mjs\"",
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "web-search",
+    "web-fetch",
+    "deepseek",
+    "xai",
+    "grok",
+    "cli"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ui1qu/webmux.git"
+  },
+  "homepage": "https://github.com/Ui1qu/webmux#readme",
+  "bugs": {
+    "url": "https://github.com/Ui1qu/webmux/issues"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.0 || ^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3"
+  }
+}
